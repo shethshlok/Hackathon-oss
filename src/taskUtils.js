@@ -501,7 +501,8 @@ export const utils = {
     getIssueTitle,
     createRepo,
     createInitialFile,
-    getBranchCount
+    getBranchCount,
+    isFileModified
 };
 
 async function createRepo(context, repoName) {
@@ -525,9 +526,9 @@ async function createInitialFile(context, repoName) {
     await context.octokit.repos.createOrUpdateFileContents({
       owner,
       repo: repoName,
-      path: "README.md",
+      path: "user-card.txt",
       message: "Initial commit",
-      content: Buffer.from("Welcome to your new repository!").toString("base64"),
+      content: Buffer.from("This is your user card. Feel free to add your name or a fun fact about yourself!").toString("base64"),
     });
     return true;
   } catch (error) {
@@ -547,5 +548,56 @@ async function getBranchCount(context, repoName) {
   } catch (error) {
     console.error("Error getting branch count:", error);
     return null;
+  }
+}
+
+async function isFileModified(context, repoName, user) {
+  try {
+    const owner = context.payload.organization.login;
+    const branches = await context.octokit.repos.listBranches({
+      owner,
+      repo: repoName,
+    });
+
+    const mainBranch = branches.data.find(branch => branch.name === 'main');
+    if (!mainBranch) {
+        console.error("Main branch not found");
+        return false;
+    }
+    const mainSha = mainBranch.commit.sha;
+
+    const nonMainBranches = branches.data.filter(branch => branch.name !== 'main');
+    if (nonMainBranches.length === 0) {
+        return false; // No other branches to compare
+    }
+
+    for (const branch of nonMainBranches) {
+        const compare = await context.octokit.repos.compareCommits({
+            owner,
+            repo: repoName,
+            base: mainSha,
+            head: branch.commit.sha,
+        });
+
+        if (compare.data.files.length > 0) {
+            const file = compare.data.files.find(f => f.filename === 'user-card.txt');
+            if (file && (file.status === 'modified' || file.status === 'added')) {
+                 const commit = await context.octokit.repos.getCommit({
+                    owner,
+                    repo: repoName,
+                    ref: branch.commit.sha
+                 });
+
+                 if (commit.data.author.login === user) {
+                    return true;
+                 }
+            }
+        }
+    }
+
+    return false;
+  } catch (error) {
+    console.error("Error checking if file is modified:", error);
+    return false;
   }
 }

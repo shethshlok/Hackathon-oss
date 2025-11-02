@@ -324,21 +324,11 @@ async function handleQ4T1(user_data, user, context, ossRepo, response, selectedI
     const repoName = `quest4-${user}`;
     const repoCreated = await utils.createRepo(context, repoName);
 
-    console.log(`repoCreated: ${repoCreated}`);
     if (repoCreated) {
         const fileCreated = await utils.createInitialFile(context, repoName);
         if (fileCreated) {
-            const owner = context.payload.organization.login;
-            await context.octokit.issues.create({
-                owner: owner,
-                repo: repoName,
-                title: "Quest 4 Task 1: Create a new branch",
-                body: "Welcome to your new repository for Quest 4! Please create a new branch to complete this task."
-            });
-
             await completeTask(user_data, "Q4", "T1", context, db);
             response.success = response.success.replace("${repoUrl}", `https://github.com/${context.payload.organization.login}/${repoName}`);
-            console.log(`response.success: ${response.success}`);
             return [response.success, true];
         }
     }
@@ -347,8 +337,8 @@ async function handleQ4T1(user_data, user, context, ossRepo, response, selectedI
 
 async function handleQ4T2(user_data, user, context, ossRepo, response, selectedIssue, db) {
     const repoName = `quest4-${user}`;
-    const branchCount = await utils.getBranchCount(context, repoName);
-    if (branchCount > 1) {
+    const fileModified = await utils.isFileModified(context, repoName, user);
+    if (fileModified) {
         await completeTask(user_data, "Q4", "T2", context, db);
         return [response.success, true];
     }
