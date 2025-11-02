@@ -483,35 +483,77 @@ async function getIssueTitle(repo, user, user_data, selectedIssue) {
 }
 
 // Q4 verification utilities
-async function verifyBranchCreated(repo, user, context) {
+async function verifyBranchName(repo, branchName, context) {
+    const [owner, repoName] = repo.split('/');
     try {
-        const installationID = context.payload.installation.id;
-        const accessToken = await context.octokit.auth({
-            type: "installation",
-            installationID,
+        await context.octokit.git.getRef({
+            owner,
+            repo: repoName,
+            ref: `heads/${branchName}`
+        });
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+async function verifyFileContent(repo, branch, filePath, expectedContent, context) {
+    const [owner, repoName] = repo.split('/');
+    try {
+        const { data } = await context.octokit.repos.getContent({
+            owner,
+            repo: repoName,
+            path: filePath,
+            ref: branch
+        });
+        const content = Buffer.from(data.content, 'base64').toString();
+        return content.trim() === expectedContent.trim();
+    } catch (error) {
+        return false;
+    }
+}
+
+async function createConflict(repo, context) {
+    const [owner, repoName] = repo.split('/');
+    const filePath = 'STORY.md';
+    const newContent = 'The old dragon guarded the *hoard of gold* fiercely.';
+
+    try {
+        const { data } = await context.octokit.repos.getContent({
+            owner,
+            repo: repoName,
+            path: filePath,
+            ref: 'main'
         });
 
-        const [owner, repoName] = repo.split('/');
-        const expectedBranchName = `feature/add-${user}-functionality`;
-
-        // Get all branches in the repository
-        const branchesResponse = await context.octokit.request(
-            `GET /repos/${owner}/${repoName}/branches`,
-            {
-                headers: {
-                    authorization: `token ${accessToken.token}`,
-                },
-            }
-        );
-
-        // Check if the expected branch exists
-        const branchExists = branchesResponse.data.some(
-            branch => branch.name.toLowerCase() === expectedBranchName.toLowerCase()
-        );
-
-        return branchExists;
+        await context.octokit.repos.createOrUpdateFileContents({
+            owner,
+            repo: repoName,
+            path: filePath,
+            message: 'feat: update story with hoard of gold',
+            content: Buffer.from(newContent).toString('base64'),
+            sha: data.sha,
+            branch: 'main'
+        });
+        return true;
     } catch (error) {
-        console.error("Error verifying branch creation:", error);
+        console.error('Error creating conflict:', error);
+        return false;
+    }
+}
+
+async function verifyPR(repo, fromBranch, toBranch, context) {
+    const [owner, repoName] = repo.split('/');
+    try {
+        const { data: pullRequests } = await context.octokit.pulls.list({
+            owner,
+            repo: repoName,
+            head: `${owner}:${fromBranch}`,
+            base: toBranch,
+            state: 'open'
+        });
+        return pullRequests.length > 0;
+    } catch (error) {
         return false;
     }
 }
