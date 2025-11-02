@@ -50,7 +50,10 @@ async function handleQ1T1(user_data, user, context, ossRepo, response, selectedI
         return [response.success, true];
     }
     response = response.error;
-    response += `\n\n[Click here to start](https://github.com/${ossRepo})`;
+    console.log(`ossRepo: ${ossRepo}`);
+    console.log(`user: ${user}`);
+    response += `\n\n[Click here to start](https://github.com/${ossRepo}/${user})`;
+
     return [response, false];
 
 }
@@ -320,11 +323,22 @@ export const taskMapping = {
 async function handleQ4T1(user_data, user, context, ossRepo, response, selectedIssue, db) {
     const repoName = `quest4-${user}`;
     const repoCreated = await utils.createRepo(context, repoName);
+
+    console.log(`repoCreated: ${repoCreated}`);
     if (repoCreated) {
         const fileCreated = await utils.createInitialFile(context, repoName);
         if (fileCreated) {
+            const owner = context.payload.organization.login;
+            await context.octokit.issues.create({
+                owner: owner,
+                repo: repoName,
+                title: "Quest 4 Task 1: Create a new branch",
+                body: "Welcome to your new repository for Quest 4! Please create a new branch to complete this task."
+            });
+
             await completeTask(user_data, "Q4", "T1", context, db);
             response.success = response.success.replace("${repoUrl}", `https://github.com/${context.payload.organization.login}/${repoName}`);
+            console.log(`response.success: ${response.success}`);
             return [response.success, true];
         }
     }

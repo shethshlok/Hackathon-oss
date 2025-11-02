@@ -10,6 +10,11 @@ import { gameFunction } from "./src/gamification.js";
 import { MongoDB } from "./src/database.js";
 const responseFilePath = "./src/config/response.json";
 const questConfigFilepath = "./src/config/quest_config.json"
+import { exec } from "child_process";
+import { promisify } from "util";
+
+// Create an async/await compatible version of exec
+const execPromise = promisify(exec);
 
 const questConfig = JSON.parse(fs.readFileSync(questConfigFilepath));
 const responses = JSON.parse(fs.readFileSync(responseFilePath, "utf-8")).responses;
@@ -101,9 +106,40 @@ async function connectToDatabase() {
   }
 }
 
+/**
+ * Executes a terminal command and returns the stdout or an error message.
+ * @param {string} command The full terminal command to execute (e.g., 'node setup-q4.js user1').
+ * @returns {Promise<{success: boolean, message: string}>} The result of the command execution.
+ */
+async function runTerminalCommand(command) {
+  try {
+    const { stdout, stderr } = await execPromise(command, { 
+      timeout: 60000, // Timeout after 60 seconds (adjust as needed)
+      maxBuffer: 1024 * 500 // 500kb max output buffer
+    });
+
+    if (stderr) {
+      // Sometimes exec still outputs non-critical info to stderr but succeeds
+      console.warn(`[Command: ${command}] STDERR Output: ${stderr}`);
+      // Only treat it as a failure if there's significant stderr AND no stdout
+      if (!stdout) {
+          return { success: false, message: stderr };
+      }
+    }
+    
+    // Command succeeded
+    return { success: true, message: stdout.trim() };
+
+  } catch (error) {
+    // Handle errors like command not found, non-zero exit code, or timeout
+    console.error(`[Command: ${command}] Execution failed: ${error.message}`);
+    return { success: false, message: error.message };
+  }
+}
+
 // match and break down / command
 async function parseCommand(context, org, comment) {
-  const regex = /^(\/(new_user|del_user|del_repo|reset_repo|create_repos))(\s+(.+))?$/;
+  const regex = /^(\/(new_user|del_user|del_repo|reset_repo|create_repos|start_quest))(\s+(.+))?$/;
   const match = comment.match(regex);
   if (match) {
     const command = match[2];
@@ -132,7 +168,8 @@ async function parseCommand(context, org, comment) {
               owner,
               repo,
               context,
-              user_document.user_data
+              user_document.user_data,
+              db
             );
             await db.updateData(user_document);
           } else {
@@ -156,28 +193,48 @@ async function parseCommand(context, org, comment) {
           } catch {
             response = "repo reset failed";
           }
-          // might need to add hints to this?
-          case "new_hint":
-          // create hint
-          status = await db.createHint(argument);
-          if (status) {
-            response = "Hint added";
-            //var user_document = await db.downloadUserData(argument);
-            //gameFunction.acceptQuest(context, user_document.user_data, "Q0");
-            // update readme and data
-            /*gameFunction.updateReadme(
-              owner,
-              repo,
-              context,
-              user_document.user_data
-            );*/ // TODO: same as below
-            //await db.hintData(user_document);
-          } else {
-            response = "Failed to create new user, user already exists";
-          }
           break;
-          
-          
+        case "start_quest":
+          // manually start Quest Q4 for testing
+          try {
+            await gameFunction.resetReadme(org, argument, context);
+            await gameFunction.closeIssues(context);const username = argument;
+            // Construct the command using the argument (username)
+            const commandToRun = `node setup-q4.js ${username}`; 
+  
+            // Execute the function
+            const result = await runTerminalCommand(commandToRun);
+
+            if (result.success) {
+              console.log(`Command executed successfully: ${result.message}`);
+            } else {
+              console.log(`Command failed: ${result.message}`);
+            }
+
+            await connectToDatabase();
+            var user_document = await db.downloadUserData(argument);
+            
+            // Create a new context for the user's repository
+            const userContext = {
+              repo: () => ({ owner: org, repo: argument }),
+              octokit: context.octokit,
+              issue: () => context.issue(),
+              payload: context.payload
+            };
+            
+            var questAccepted = await gameFunction.acceptQuest(userContext, user_document.user_data, "Q4");
+            if (questAccepted) {
+              response = "Quest Q4 started successfully!";
+              await gameFunction.updateReadme(org, argument, userContext, user_document.user_data, db);
+              await db.updateData(user_document);
+            } else {
+              response = "Failed to start quest. User may already have an active quest.";
+            }
+            mongoose.disconnect();
+          } catch (error) {
+            response = "Error starting quest: " + error.message;
+            console.error(error);
+          }
           break;
         default:
           response = responses.invalidCommand;
