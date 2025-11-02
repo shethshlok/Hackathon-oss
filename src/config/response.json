@@ -125,5 +125,18 @@
       "success": "Good Job!",
       "error": "### Oops, That's Not Quite Right! Check if you have an answer for each question and if you are following the answer pattern: [X, X, X]"
     }
+  },
+  "Q4": {
+    "display": "### Branching Out: Your Next Adventure 🚀\n\nWelcome to the next stage of your GitHub journey! In this quest, you'll master the art of branching, a fundamental skill for collaborative development. Here’s what you’ll be doing:\n\n- **Task 1: Create a New Branch** - We'll start by creating a private repository for you. Your first task is to create a new branch from the `main` branch.\n- **Task 2: Validate Your Branch** - Once you've created your branch, we'll verify its existence and celebrate your success.\n\nThis quest will solidify your understanding of how to work on different features or fixes in parallel without affecting the main codebase. Let's get started!",
+    "T1": {
+      "accept": "### 🎯 Task 1: Create a New Branch\n\n**Objective:** To get you started, we've created a new private repository for you. Your mission is to create a new branch from the `main` branch in this repository.\n\n**Task:**\n1. Go to the repository by clicking the link that will be provided in the next step.\n2. Create a new branch with any name you like (e.g., `my-new-feature`).\n3. Once you're done, come back to this issue and the next task will be waiting for you.\n\n**Outcome:** You'll learn how to create a new branch, which is the first step in making your own contributions to a project without altering the main codebase.",
+      "error": "### 🚨 Oops, Something Went Wrong!\n\nIt seems we couldn't create the repository for you. Please contact a quest administrator for assistance.",
+      "success": "### 🌟 Repository Created!\n\nA new private repository has been created for you. Click the link below to access it and create your new branch!\n\n**[Click here to go to your new repository](${repoUrl})**"
+    },
+    "T2": {
+      "accept": "### 🎯 Task 2: Validate Your Branch\n\n**Objective:** Now that you've created your new branch, it's time to validate your work.\n\n**Task:** Simply type **DONE** in the comment box below, and we'll check if a new branch has been created in your repository.",
+      "error": "### 🚨 Oops, That's Not Quite Right!\n\nWe couldn't find a new branch in your repository. Please make sure you've created a branch other than `main`.",
+      "success": "### 🌟 Congratulations! You've successfully created a new branch and completed the quest!"
+    }
   }
 }

@@ -498,5 +498,54 @@ export const utils = {
     getTopContributor,
     validateAnswers,
     hasNonCodeContributionLabel,
-    getIssueTitle
+    getIssueTitle,
+    createRepo,
+    createInitialFile,
+    getBranchCount
 };
+
+async function createRepo(context, repoName) {
+  try {
+    const owner = context.payload.organization.login;
+    await context.octokit.repos.createInOrg({
+      org: owner,
+      name: repoName,
+      private: true,
+    });
+    return true;
+  } catch (error) {
+    console.error("Error creating repository:", error);
+    return false;
+  }
+}
+
+async function createInitialFile(context, repoName) {
+  try {
+    const owner = context.payload.organization.login;
+    await context.octokit.repos.createOrUpdateFileContents({
+      owner,
+      repo: repoName,
+      path: "README.md",
+      message: "Initial commit",
+      content: Buffer.from("Welcome to your new repository!").toString("base64"),
+    });
+    return true;
+  } catch (error) {
+    console.error("Error creating initial file:", error);
+    return false;
+  }
+}
+
+async function getBranchCount(context, repoName) {
+  try {
+    const owner = context.payload.organization.login;
+    const branches = await context.octokit.repos.listBranches({
+      owner,
+      repo: repoName,
+    });
+    return branches.data.length;
+  } catch (error) {
+    console.error("Error getting branch count:", error);
+    return null;
+  }
+}

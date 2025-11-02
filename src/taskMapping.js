@@ -310,5 +310,33 @@ export const taskMapping = {
         T2: handleQ3T2,
         T3: handleQ3T3,
         T4: handleQ3Quiz,
+    },
+    Q4: {
+        T1: handleQ4T1,
+        T2: handleQ4T2,
     }
 };
+
+async function handleQ4T1(user_data, user, context, ossRepo, response, selectedIssue, db) {
+    const repoName = `quest4-${user}`;
+    const repoCreated = await utils.createRepo(context, repoName);
+    if (repoCreated) {
+        const fileCreated = await utils.createInitialFile(context, repoName);
+        if (fileCreated) {
+            await completeTask(user_data, "Q4", "T1", context, db);
+            response.success = response.success.replace("${repoUrl}", `https://github.com/${context.payload.organization.login}/${repoName}`);
+            return [response.success, true];
+        }
+    }
+    return [response.error, false];
+}
+
+async function handleQ4T2(user_data, user, context, ossRepo, response, selectedIssue, db) {
+    const repoName = `quest4-${user}`;
+    const branchCount = await utils.getBranchCount(context, repoName);
+    if (branchCount > 1) {
+        await completeTask(user_data, "Q4", "T2", context, db);
+        return [response.success, true];
+    }
+    return [response.error, false];
+}
